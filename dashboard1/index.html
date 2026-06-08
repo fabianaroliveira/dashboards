@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard 1 — Pulso do Planeta</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.3/p5.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #050a12;
+      font-family: 'Courier New', monospace;
+      overflow: hidden;
+    }
+    #hud {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 18px 28px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-block { display: flex; flex-direction: column; gap: 4px; }
+    .hud-label {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #3a6ea8;
+    }
+    .hud-value {
+      font-size: 22px;
+      font-weight: bold;
+      color: #e0f0ff;
+      letter-spacing: 0.04em;
+    }
+    .hud-sub {
+      font-size: 11px;
+      color: #5a8ec8;
+      letter-spacing: 0.08em;
+    }
+    #title-block {
+      position: fixed;
+      bottom: 22px; left: 28px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #title-block h1 {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #2a5a88;
+    }
+    #title-block p {
+      font-size: 10px;
+      color: #1a3a58;
+      letter-spacing: 0.14em;
+      margin-top: 3px;
+    }
+    #status {
+      position: fixed;
+      bottom: 22px; right: 28px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: #1a4a68;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #050a12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      transition: opacity 0.8s ease;
+    }
+    #loading-screen.hidden { opacity: 0; pointer-events: none; }
+    .loading-text {
+      color: #3a6ea8;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      animation: blink 1.2s infinite;
+    }
+    .loading-dot {
+      width: 6px; height: 6px;
+      background: #3a6ea8;
+      border-radius: 50%;
+      margin: 20px auto 0;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.6);opacity:0.4} }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="loading-text">A sincronizar fluxos de dados...</div>
+  <div class="loading-dot"></div>
+</div>
+
+<div id="hud">
+  <!-- Bloco Meteorologia -->
+  <div class="hud-block">
+    <span class="hud-label">Temperatura · Porto</span>
+    <span class="hud-value" id="temp">—°C</span>
+    <span class="hud-sub" id="wind">Vento — km/h</span>
+    <span class="hud-sub" id="humidity">Humidade — %</span>
+  </div>
+
+  <!-- Bloco Centro -->
+  <div class="hud-block" style="text-align:center;">
+    <span class="hud-label">Pulso do Planeta</span>
+    <span class="hud-value" id="clock">--:--:--</span>
+    <span class="hud-sub" id="date-str">---</span>
+  </div>
+
+  <!-- Bloco ISS -->
+  <div class="hud-block" style="text-align:right;">
+    <span class="hud-label">ISS · Posição Orbital</span>
+    <span class="hud-value" id="iss-lat">Lat —°</span>
+    <span class="hud-sub" id="iss-lon">Lon —°</span>
+    <span class="hud-sub" id="iss-ts">—</span>
+  </div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="title-block">
+  <h1>Dashboard 1 · Painel Informativo</h1>
+  <p>Open-Meteo API · Open-Notify ISS API · p5.js</p>
+</div>
+
+<div id="status" id="status-msg">ONLINE · Atualização contínua</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let weatherData = { temp: null, wind: null, humidity: null, weathercode: null };
+let issData     = { lat: 0, lon: 0 };
+let particles   = [];
+let rings       = [];
+let dataReady   = false;
+let loadCount   = 0;
+const TOTAL_LOADS = 2;
+
+// ─── Data Fetchers ────────────────────────────────────────────────────────────
+async function fetchWeather() {
+  try {
+    // Porto, Portugal
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=41.1579&longitude=-8.6291&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weathercode&timezone=Europe/Lisbon';
+    const res  = await fetch(url);
+    const json = await res.json();
+    const c    = json.current;
+    weatherData.temp        = c.temperature_2m;
+    weatherData.wind        = c.wind_speed_10m;
+    weatherData.humidity    = c.relative_humidity_2m;
+    weatherData.weathercode = c.weathercode;
+
+    document.getElementById('temp').textContent     = `${c.temperature_2m.toFixed(1)}°C`;
+    document.getElementById('wind').textContent     = `Vento ${c.wind_speed_10m.toFixed(1)} km/h`;
+    document.getElementById('humidity').textContent = `Humidade ${c.relative_humidity_2m}%`;
+    markLoaded();
+  } catch(e) {
+    document.getElementById('temp').textContent = 'Erro API';
+    markLoaded();
+  }
+}
+
+async function fetchISS() {
+  try {
+    const res  = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+    const json = await res.json();
+    issData.lat = json.latitude;
+    issData.lon = json.longitude;
+
+    document.getElementById('iss-lat').textContent = `Lat ${json.latitude.toFixed(4)}°`;
+    document.getElementById('iss-lon').textContent = `Lon ${json.longitude.toFixed(4)}°`;
+    document.getElementById('iss-ts').textContent  = `Alt ${json.altitude.toFixed(0)} km`;
+    markLoaded();
+  } catch(e) {
+    document.getElementById('iss-lat').textContent = 'Erro API';
+    markLoaded();
+  }
+}
+
+function markLoaded() {
+  loadCount++;
+  if (loadCount >= TOTAL_LOADS) {
+    dataReady = true;
+    setTimeout(() => {
+      const ls = document.getElementById('loading-screen');
+      ls.classList.add('hidden');
+      setTimeout(() => ls.style.display = 'none', 900);
+    }, 400);
+  }
+}
+
+// Refresh every 30 seconds
+setInterval(fetchWeather, 30000);
+setInterval(fetchISS,     5000);  // ISS moves fast
+fetchWeather();
+fetchISS();
+
+// ─── Clock ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.getElementById('date-str').textContent =
+    now.toLocaleDateString('pt-PT', {weekday:'long', day:'numeric', month:'long'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── p5.js Sketch ─────────────────────────────────────────────────────────────
+new p5(function(p) {
+
+  // Map weathercode → colour temperature
+  function weatherHue(code) {
+    if (code === null) return 210;
+    if (code === 0)         return 200; // clear sky → cool blue
+    if (code <= 3)          return 220; // partly cloudy
+    if (code <= 49)         return 180; // fog/mist → teal
+    if (code <= 59)         return 160; // drizzle → green-teal
+    if (code <= 69)         return 140; // rain → green
+    if (code <= 79)         return 260; // snow → violet
+    if (code <= 99)         return 30;  // storm → amber
+    return 210;
+  }
+
+  // Particle class
+  class Particle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x    = p.random(p.width);
+      this.y    = p.random(p.height);
+      this.size = p.random(2, 7);
+      this.life = p.random(80, 200);
+      this.maxLife = this.life;
+      this.vx   = p.random(-0.4, 0.4);
+      this.vy   = p.random(-1.2, -0.1);
+      this.hue  = weatherHue(weatherData.weathercode) + p.random(-20, 20);
+    }
+    update() {
+      // Wind influence
+      const wFactor = (weatherData.wind || 10) / 120;
+      this.vx += p.random(-0.05, 0.05) + wFactor * 0.3;
+      this.vy += p.random(-0.05, 0.05);
+      this.x  += this.vx;
+      this.y  += this.vy;
+      this.life--;
+      if (this.life <= 0 || this.x < 0 || this.x > p.width || this.y < 0)
+        this.reset();
+    }
+    draw() {
+      const alpha = p.map(this.life, 0, this.maxLife, 0, 180);
+      p.noStroke();
+      p.fill(this.hue, 70, 90, alpha);
+      p.ellipse(this.x, this.y, this.size);
+    }
+  }
+
+  // Ring class (ISS orbit echo)
+  class Ring {
+    constructor(x, y) {
+      this.x = x; this.y = y;
+      this.r = 10;
+      this.maxR = p.random(120, 280);
+      this.alpha = 180;
+    }
+    update() {
+      this.r     += 1.8;
+      this.alpha -= 1.8;
+    }
+    draw() {
+      p.noFill();
+      p.strokeWeight(1);
+      p.stroke(190, 60, 80, this.alpha);
+      p.ellipse(this.x, this.y, this.r * 2, this.r * 2 * 0.35); // orbit ellipse
+    }
+    dead() { return this.alpha <= 0; }
+  }
+
+  let issMarkerX = 0, issMarkerY = 0;
+  let bgGfx;
+
+  p.setup = function() {
+    const cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+    cnv.parent('canvas-container');
+    p.colorMode(p.HSB, 360, 100, 100, 255);
+    p.frameRate(40);
+
+    // Pre-fill particles
+    for (let i = 0; i < 280; i++) particles.push(new Particle());
+
+    // Background layer
+    bgGfx = p.createGraphics(p.width, p.height);
+    bgGfx.colorMode(p.HSB, 360, 100, 100, 255);
+    bgGfx.background(220, 40, 5);
+    drawGrid(bgGfx);
+  };
+
+  function drawGrid(g) {
+    g.strokeWeight(0.4);
+    g.stroke(210, 30, 20, 60);
+    const step = 60;
+    for (let x = 0; x < g.width; x += step)
+      g.line(x, 0, x, g.height);
+    for (let y = 0; y < g.height; y += step)
+      g.line(0, y, g.width, y);
+  }
+
+  // Map ISS lat/lon → canvas coords (Mercator-ish)
+  function issToCanvas(lat, lon) {
+    const x = p.map(lon, -180, 180, 60, p.width - 60);
+    const y = p.map(lat,  90,  -90, 40, p.height - 40);
+    return { x, y };
+  }
+
+  let lastISSLat = 0, lastISSLon = 0;
+  let ringTimer = 0;
+
+  p.draw = function() {
+    // Draw background
+    p.image(bgGfx, 0, 0);
+
+    if (!dataReady) return;
+
+    // ── Temperature pulse ring (centre)
+    const tempNorm = p.map(weatherData.temp ?? 15, -10, 45, 0, 1, true);
+    const pulseR   = p.map(Math.sin(p.frameCount * 0.018), -1, 1, 80, 160 + tempNorm * 120);
+    const pulseHue = p.map(tempNorm, 0, 1, 200, 10); // cold=blue → hot=red/orange
+    p.noFill();
+    p.strokeWeight(1.5);
+    p.stroke(pulseHue, 70, 80, 60);
+    p.ellipse(p.width / 2, p.height / 2, pulseR * 2, pulseR * 2);
+    // inner glow
+    for (let i = 3; i > 0; i--) {
+      p.stroke(pulseHue, 70, 90, 20 * i);
+      p.ellipse(p.width / 2, p.height / 2, (pulseR - i * 14) * 2, (pulseR - i * 14) * 2);
+    }
+    // temp label at center
+    p.fill(pulseHue, 40, 95, 200);
+    p.noStroke();
+    p.textAlign(p.CENTER, p.CENTER);
+    p.textSize(11);
+    p.text('PORTO', p.width / 2, p.height / 2 - 16);
+    p.textSize(32);
+    p.text(weatherData.temp !== null ? `${weatherData.temp.toFixed(1)}°` : '—', p.width / 2, p.height / 2 + 6);
+    p.textSize(10);
+    p.fill(pulseHue, 30, 70, 160);
+    p.text(`${weatherData.humidity ?? '—'}% HR · ${weatherData.wind ?? '—'} km/h`, p.width / 2, p.height / 2 + 34);
+
+    // ── Particles (weather-driven)
+    for (let pt of particles) { pt.update(); pt.draw(); }
+
+    // ── ISS marker
+    const issPos = issToCanvas(issData.lat, issData.lon);
+    issMarkerX   = issPos.x;
+    issMarkerY   = issPos.y;
+
+    // Spawn ring when ISS moves
+    ringTimer++;
+    if (ringTimer % 18 === 0)
+      rings.push(new Ring(issMarkerX, issMarkerY));
+
+    // Update/draw rings
+    rings = rings.filter(r => !r.dead());
+    for (let r of rings) { r.update(); r.draw(); }
+
+    // ISS dot
+    p.noStroke();
+    p.fill(190, 90, 100, 220);
+    p.ellipse(issMarkerX, issMarkerY, 10, 10);
+    // glow
+    for (let i = 3; i > 0; i--) {
+      p.fill(190, 80, 100, 30 * i);
+      p.ellipse(issMarkerX, issMarkerY, 10 + i * 10, 10 + i * 10);
+    }
+    p.fill(190, 20, 100, 200);
+    p.textAlign(p.LEFT, p.CENTER);
+    p.textSize(10);
+    p.text(' ISS', issMarkerX + 8, issMarkerY - 8);
+
+    // ── Map outline hint (equator + prime meridian)
+    p.stroke(210, 20, 30, 80);
+    p.strokeWeight(0.7);
+    p.noFill();
+    // equator
+    const eq0 = issToCanvas(0, -180);
+    const eq1 = issToCanvas(0,  180);
+    p.line(eq0.x, eq0.y, eq1.x, eq1.y);
+    // prime meridian
+    const pm0 = issToCanvas( 90, 0);
+    const pm1 = issToCanvas(-90, 0);
+    p.line(pm0.x, pm0.y, pm1.x, pm1.y);
+
+    // ── Humidity arc (bottom-right)
+    const arcX = p.width - 80, arcY = p.height - 80;
+    const humA  = p.map(weatherData.humidity ?? 50, 0, 100, 0, p.TWO_PI);
+    p.stroke(210, 60, 60, 100);
+    p.strokeWeight(1.5);
+    p.arc(arcX, arcY, 80, 80, -p.HALF_PI, -p.HALF_PI + humA);
+    p.noStroke();
+    p.fill(210, 40, 80, 160);
+    p.textAlign(p.CENTER, p.CENTER);
+    p.textSize(9);
+    p.text('HR', arcX, arcY - 2);
+    p.textSize(14);
+    p.text(`${weatherData.humidity ?? '—'}%`, arcX, arcY + 12);
+
+    // ── Wind speed bar (bottom-left area, horizontal)
+    const bx = 60, by = p.height - 80;
+    const bw = 140;
+    const wFill = p.map(weatherData.wind ?? 0, 0, 100, 0, bw, true);
+    p.stroke(170, 50, 50, 80);
+    p.strokeWeight(1);
+    p.noFill();
+    p.rect(bx, by - 8, bw, 16, 2);
+    p.noStroke();
+    p.fill(170, 70, 80, 160);
+    p.rect(bx, by - 8, wFill, 16, 2);
+    p.fill(170, 30, 90, 200);
+    p.textAlign(p.LEFT, p.CENTER);
+    p.textSize(9);
+    p.text('VENTO', bx, by - 22);
+    p.textAlign(p.CENTER, p.CENTER);
+    p.textSize(10);
+    p.text(`${weatherData.wind ?? '—'} km/h`, bx + bw / 2, by);
+  };
+
+  p.windowResized = function() {
+    p.resizeCanvas(p.windowWidth, p.windowHeight);
+    bgGfx = p.createGraphics(p.width, p.height);
+    bgGfx.colorMode(p.HSB, 360, 100, 100, 255);
+    bgGfx.background(220, 40, 5);
+    drawGrid(bgGfx);
+    // Re-distribute particles
+    particles = [];
+    for (let i = 0; i < 280; i++) particles.push(new Particle());
+  };
+});
+</script>
+</body>
+</html>
