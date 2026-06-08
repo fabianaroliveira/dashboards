@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyDashboards — ISTEC</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07080c;
+      --surface:  #0e1018;
+      --border:   #181c28;
+      --accent1:  #2e6bff;  /* D1 — informative, cool blue */
+      --accent2:  #e05a30;  /* D2 — creative, warm orange */
+      --text:     #c8ccd8;
+      --muted:    #444a60;
+      --mono:     'Space Mono', monospace;
+      --sans:     'Inter', sans-serif;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-weight: 300;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 28px 48px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .brand {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .institution {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      font-family: var(--mono);
+    }
+
+    /* ── Hero ── */
+    .hero {
+      padding: 64px 48px 48px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.28em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: clamp(36px, 6vw, 72px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: #e8eaf0;
+      margin-bottom: 18px;
+    }
+
+    h1 .slash { color: var(--muted); font-weight: 400; }
+
+    .subtitle {
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 64px;
+    }
+
+    /* ── Dashboard cards ── */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      max-width: 960px;
+      margin-bottom: 64px;
+    }
+
+    .card {
+      background: var(--surface);
+      padding: 36px 36px 32px;
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.2s;
+    }
+    .card:hover { background: #111420; }
+
+    /* Accent line top */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--card-accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.35s ease;
+    }
+    .card:hover::before { transform: scaleX(1); }
+
+    .card-1 { --card-accent: var(--accent1); }
+    .card-2 { --card-accent: var(--accent2); }
+
+    .card-number {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+    .card-number span {
+      color: var(--card-accent);
+      opacity: 0.8;
+    }
+
+    .card-title {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: #d8dae8;
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--card-accent);
+      opacity: 0.7;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.75;
+      flex: 1;
+      margin-bottom: 28px;
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 28px;
+    }
+    .tag {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 2px;
+    }
+    .card:hover .tag { border-color: #252a3a; }
+
+    .card-cta {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--card-accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.7;
+      transition: opacity 0.2s, gap 0.2s;
+    }
+    .card:hover .card-cta { opacity: 1; gap: 12px; }
+
+    /* Big ambient number */
+    .card-ambient {
+      position: absolute;
+      bottom: -10px;
+      right: 20px;
+      font-family: var(--mono);
+      font-size: 120px;
+      font-weight: 700;
+      color: var(--card-accent);
+      opacity: 0.04;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* ── Footer ── */
+    footer {
+      padding: 24px 48px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .footer-text {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: #282c3a;
+    }
+    .tech-stack {
+      display: flex;
+      gap: 16px;
+    }
+    .tech-item {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #222636;
+    }
+
+    /* Divider line full-width */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0 48px 48px;
+    }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+      header, .hero, footer { padding-left: 24px; padding-right: 24px; }
+      .cards { grid-template-columns: 1fr; }
+      .divider { margin: 0 24px 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">MyDashboards</div>
+  <div class="institution">ISTEC · Design de Interação</div>
+</header>
+
+<div class="hero">
+
+  <div class="eyebrow">Projeto 3 · Computação Orientada a Dados</div>
+
+  <h1>Dados<br>em <span class="slash">/</span> Forma</h1>
+
+  <p class="subtitle">
+    Dois painéis que transformam fluxos de informação em tempo real
+    em composições visuais dinâmicas — com p5.js e APIs públicas.
+  </p>
+
+  <div class="cards">
+
+    <!-- Dashboard 1 -->
+    <a class="card card-1" href="dashboard1/index.html">
+      <div class="card-number"><span>01</span> · Non-Interactive</div>
+      <div class="card-title">Pulso do<br>Planeta</div>
+      <div class="card-subtitle">Painel Informativo</div>
+      <p class="card-desc">
+        Visualização generativa contínua alimentada por dados
+        meteorológicos em tempo real de Porto e pela posição
+        orbital da Estação Espacial Internacional.
+        Temperatura, humidade e vento mapeados em cor,
+        movimento e escala.
+      </p>
+      <div class="card-tags">
+        <span class="tag">Open-Meteo API</span>
+        <span class="tag">ISS Tracker API</span>
+        <span class="tag">Particles</span>
+        <span class="tag">Generative</span>
+      </div>
+      <div class="card-cta">Abrir painel <span>→</span></div>
+      <div class="card-ambient">1</div>
+    </a>
+
+    <!-- Dashboard 2 -->
+    <a class="card card-2" href="dashboard2/index.html">
+      <div class="card-number"><span>02</span> · Interactive</div>
+      <div class="card-title">Laboratório<br>Visual</div>
+      <div class="card-subtitle">Painel de Edição</div>
+      <p class="card-desc">
+        Pesquisa e carrega fotografias profissionais via Unsplash.
+        Aplica filtros pixel-a-pixel — grayscale, thermal, glitch,
+        edge detection, pixelate, noise — em tempo real.
+        Interage com o rato, teclado e sliders para co-criar a imagem.
+      </p>
+      <div class="card-tags">
+        <span class="tag">Unsplash API</span>
+        <span class="tag">Pixel Array</span>
+        <span class="tag">Glitch Art</span>
+        <span class="tag">Image Processing</span>
+      </div>
+      <div class="card-cta">Abrir painel <span>→</span></div>
+      <div class="card-ambient">2</div>
+    </a>
+
+  </div>
+
+  <div class="divider"></div>
+
+</div>
+
+<footer>
+  <div class="footer-text">p5.js · JavaScript · GitHub Pages</div>
+  <div class="tech-stack">
+    <span class="tech-item">Open-Meteo</span>
+    <span class="tech-item">Open-Notify</span>
+    <span class="tech-item">Unsplash</span>
+  </div>
+</footer>
+
+</body>
+</html>
